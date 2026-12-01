@@ -635,8 +635,9 @@ def _archive_values(record: dict[str, Any], headers: list[str]) -> list[Any]:
     return values
 
 
-def _append_row(ws: Any, values: list[Any]) -> None:
-    row_number = ws.max_row + 1
+def _append_row(ws: Any, values: list[Any], *, row_number: int | None = None) -> None:
+    if row_number is None:
+        row_number = ws.max_row + 1
     for column_number, value in enumerate(values, start=1):
         cell = ws.cell(row=row_number, column=column_number)
         if isinstance(value, LinkValue):
@@ -653,8 +654,12 @@ def _populate_sheet(ws: Any, headers: list[str], rows: list[list[Any]], *, heade
     for cell in ws[1]:
         cell.font = header_font
         cell.fill = header_fill
+    # max_row scans every existing cell. Compute it once, rather than per row.
+    row_number = ws.max_row + 1
     for row in rows:
-        _append_row(ws, row)
+        _append_row(ws, row, row_number=row_number)
+        if row:
+            row_number += 1
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions
     for column_cells in ws.columns:

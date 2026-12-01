@@ -19,6 +19,14 @@ NS = {
 }
 MAIN_NS = f"{{{NS['main']}}}"
 
+# RJH V1.1, Jock MacKenzie comment 73 (31 January 2022). The comment is
+# adopted here as the definitive Habitat Impact aggregation decision.
+METHODOLOGY_DECISION_COMMENT = (
+    "This is an excellent point. I am leaning towards previous suggestions to "
+    "remove the marine debris indicator altogether and provide this separately "
+    "to inform other metrics. So the Habitat Impact Score would be (D + SM)/2"
+)
+
 
 NUMERIC_NA = {"", "N", "NA", "None", "null"}
 HEADER_ALIASES = {
@@ -939,6 +947,13 @@ def _mean_or_none(values: list[float]) -> float | None:
     return mean(values)
 
 
+def _required_mean(values: list[float | None]) -> float | None:
+    """Return a fixed-component mean only when every component is available."""
+    if not values or any(value is None for value in values):
+        return None
+    return mean(value for value in values if value is not None)
+
+
 def _raw_summary(values: list[float]) -> dict[str, float | None]:
     if not values:
         return {"mean": None, "median": None, "min": None, "max": None}
@@ -1087,14 +1102,12 @@ def standardize_modification(value: float | None) -> float | None:
     )
 
 
-def _weighted_impact_raw(classes: list[int], weight_map: dict[int, float]) -> float | None:
+def _weighted_proportion_raw(classes: list[int], weight_map: dict[int, float]) -> float | None:
+    """Return weighted impact as a percentage of all valid sample points."""
     if not classes:
         return None
-    impacted = [value for value in classes if value > 0]
-    if not impacted:
-        return 0.0
-    weighted_count = sum(weight_map.get(value, 0.0) for value in impacted)
-    return weighted_count * (len(impacted) / len(classes))
+    weighted_count = sum(weight_map.get(value, 0.0) for value in classes)
+    return 100.0 * weighted_count / len(classes)
 
 
 def _presence_points(rows: list[dict[str, Any]], value_key: str) -> tuple[list[int], list[dict[str, Any]]]:
@@ -1161,8 +1174,8 @@ def _score_group(
     density_mean = _mean_or_none(density_values)
     maturity_mean = _mean_or_none(maturity_values)
     condition_mean = _mean_or_none(condition_values)
-    damage_raw = _weighted_impact_raw(damage_classes, {1: 1.0, 2: 1.5, 3: 2.0})
-    modification_raw = _weighted_impact_raw(modification_classes, {1: 0.5, 2: 1.0})
+    damage_raw = _weighted_proportion_raw(damage_classes, {1: 1.0, 2: 1.5, 3: 2.0})
+    modification_raw = _weighted_proportion_raw(modification_classes, {1: 0.5, 2: 1.0})
     raw_summaries = {
         "cover": _raw_summary(cover_raw_values),
         "density": _raw_summary(density_values),
@@ -1179,9 +1192,10 @@ def _score_group(
     damage_score = standardize_damage(damage_raw)
     modification_score = standardize_modification(modification_raw)
 
-    structure_score = _mean_or_none([score for score in [cover_score, density_score, maturity_score] if score is not None])
-    impact_score = _mean_or_none([score for score in [damage_score, modification_score] if score is not None])
-    indicator_score = _mean_or_none([score for score in [structure_score, condition_score, impact_score] if score is not None])
+    structure_score = _required_mean([cover_score, density_score, maturity_score])
+    # Comment 73: marine debris is separate, so impact = (D + SM) / 2.
+    impact_score = _required_mean([damage_score, modification_score])
+    indicator_score = _required_mean([structure_score, condition_score, impact_score])
 
     return {
         "label": label,

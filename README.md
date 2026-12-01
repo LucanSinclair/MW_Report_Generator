@@ -178,6 +178,11 @@ It calculates:
 - mangrove damage from 10 m rows
 - shoreline modification from 10 m naturalness
 
+Damage is calculated as `100 × sum(damage weights) ÷ valid mangrove-present
+points`, using weights 0, 1, 1.5 and 2 for damage classes 0–3. Shoreline
+modification is `100 × sum(modification weights) ÷ valid shoreline points`,
+using weights 0, 0.5 and 1 for natural, modified and impervious classes.
+
 Those are converted to standardized scores and grades:
 
 - Very Good
@@ -191,6 +196,18 @@ The final outputs include:
 - habitat structure score
 - habitat impact score
 - overall indicator score
+
+Habitat impact uses the fixed mean of Mangrove damage and shoreline
+modification: `(D + SM) / 2`. Marine debris is not a Habitat Impact component;
+it should be presented separately if it is collected. This implements Jock
+MacKenzie's comment 73 in the authoritative RJH V1.1 document:
+
+> This is an excellent point. I am leaning towards previous suggestions to
+> remove the marine debris indicator altogether and provide this separately to
+> inform other metrics. So the Habitat Impact Score would be (D + SM)/2
+
+Fixed component scores are only produced when all of their required inputs are
+available; a missing value is not silently omitted from the mean.
 
 ## Main Code Files
 
@@ -215,3 +232,25 @@ If the assessment workbook cannot be built, check:
 - the current CSV has the expected columns
 - the archive workbook has readable archive sheets
 - the assessment year is a four-digit year, such as `2025`
+
+
+## Waypoint POI forms
+
+Open **Waypoint Form** (`/waypoints`), upload a GPX waypoint file, and download
+`<survey>_POI.xlsx`. The first four columns match the supplied legacy sheet:
+`FID`, `time`, `name`, `POI`. Longitude and Latitude travel with the form for
+mapping. Classify POI manually using the dropdown, add Notes if useful, and
+save the completed .xlsx. Optional Watercourse/Subsection fields should match
+the dashboard labels when using those filters.
+
+The category labels and RGB colours in `poi_categories.json` were extracted
+from `Impact Colours_with mangroves.qml`. Mangroves is an explicit dropdown
+choice. Blank POIs are unfinished and are omitted from the public waypoint
+layer. GPX timestamps retain their original timezone.
+
+A hidden `_Survey` sheet carries a stable GPX-derived survey ID. Preserve it
+when editing so re-importing a revised form replaces the same survey.
+Blank POI rows stay unfinished, and the importer reports their count.
+
+Pass the completed form to the dashboard administrator, who runs
+`scripts/import_waypoints.py` with the NRM region, estuary key and year.
